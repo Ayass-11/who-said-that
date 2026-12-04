@@ -18,11 +18,11 @@ function contactLabel(name) {
   return /@|(?:\p{Nd}[\s().+\-–—/]*){6}/u.test(normalized);
 }
 
-function parseChat(text, participant = "Katılımcı") {
+function parseChat(text) {
   const authors = new Set(), messages = new Map();
   let author = "", parts = [], total = 0, multiline = 0;
   const timeline = [];
-  let day = "", minute = 0;
+  let day = "", minute = 0, excluded = 0;
   function finish() {
     if (!author) return;
     total++;
@@ -47,32 +47,24 @@ function parseChat(text, participant = "Katılımcı") {
     minute = hour * 60 + parseInt(minutes, 10);
     const sender = /^(.{1,140}?):(?:\s+|$)(.*)$/u.exec(match[3]);
     author = sender ? sender[1].trim() : "";
-    parts = sender ? [sender[2]] : [];
+    if (author && contactLabel(author)) {
+      // Keep the original three-message follow-up window without storing this message.
+      timeline.push(null);
+      excluded++;
+      author = "";
+    }
+    parts = author ? [sender[2]] : [];
     if (author) authors.add(author);
   }
   finish();
-  // Replace contact identifiers before author labels leave the parser.
-  const labels = new Map();
-  const hints = [];
-  let counter = 0;
-  for (const name of authors) {
-    let label = name;
-    if (contactLabel(name)) {
-      do { label = participant + " " + ++counter; } while (authors.has(label));
-    }
-    const digits = name.normalize("NFKC").match(/\p{Nd}/gu) || [];
-    hints.push(label === name ? "" : name.normalize("NFKC").includes("@") ? name.trim().slice(0,1) + "•••@•••" : "•••" + digits.slice(-2).join(""));
-    labels.set(name,label);
-  }
   const groups = new Map();
   for (const m of messages.values()) {
     if (!m) continue;
-    const name = labels.get(m.author);
+    const name = m.author;
     if (!groups.has(name)) groups.set(name,[]);
     groups.get(name).push(m.index);
   }
-  for (const line of timeline) line.author = labels.get(line.author);
-  return {authors:[...labels.values()],hints,groups,total,multiline,timeline,
+  return {authors:[...authors],excluded,groups,total,multiline,timeline,
     eligible:[...groups.values()].reduce((n,items)=>n+items.length,0)};
 }
 function shuffled(items) {
@@ -96,6 +88,7 @@ function makeDeck(chat, count, allowContext = false) {
       if (allowContext) {
         question.context = [];
         for (const line of chat.timeline.slice(index+1,index+4)) {
+          if (!line) continue;
           const gap = line.minute - original.minute;
           if (line.day !== original.day || gap < 0 || gap > 30) break;
           if (line.body) question.context.push({author:line.author,body:line.body});

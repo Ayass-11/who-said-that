@@ -16,12 +16,13 @@ self.onmessage = async ({data}) => {
         if (error.constructor === Error) throw error;
         throw Error("Dosya okunamadı. ZIP içindeki sohbet TXT dosyasını seç veya sohbeti yeniden dışa aktar.");
       }
-      const chat = parseChat(raw, data.participant);
+      const chat = parseChat(raw);
+      if (chat.excluded && chat.authors.length < 2) throw Error("Telefon ve e-posta ile görünen yazarlar çıkarıldığında en az iki yazar kalmalı.");
       if (!chat.total) throw Error("WhatsApp mesajı bulunamadı. Medyasız dışa aktarılan sohbeti seç.");
       if (chat.authors.length < 2) throw Error("Oyunda şık oluşturmak için en az iki kişinin mesaj yazmış olması gerekiyor.");
       if (!chat.eligible) throw Error("Bu sohbette soru olarak kullanılabilecek mesaj bulunamadı.");
       selected = chat;
-      self.postMessage({value:{authors:chat.authors,hints:chat.hints,eligible:chat.eligible}});
+      self.postMessage({value:{authors:chat.authors,eligible:chat.eligible}});
     } else {
       if (!selected || data.count > selected.eligible) throw Error("Tur sayısını uygun mesaj sayısına göre azalt.");
       const aliases = new Map();

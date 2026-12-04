@@ -1,5 +1,6 @@
 const english = {
-  "Katılımcı": "Participant",
+  "Sohbet dosyasında adı yerine telefon numarası veya e-posta adresi görünen kişiler ve mesajları otomatik olarak oyun dışında bırakılır.": "People shown by phone number or email address in the chat export and their messages are automatically excluded from the game.",
+  "Telefon ve e-posta ile görünen yazarlar çıkarıldığında en az iki yazar kalmalı.": "At least two authors must remain after excluding phone numbers and email addresses.",
   "Yazar adlarını düzenle": "Edit author names",
   "İstersen her yazara oyunda görünecek bir takma ad ver. Boş bırakırsan gösterilen ad kullanılır.": "Optionally give each author a nickname for the game. Leave a field blank to use the displayed name.",
   "Takma adlarda telefon veya e-posta kullanma.": "Use nicknames without phone numbers or email addresses.",

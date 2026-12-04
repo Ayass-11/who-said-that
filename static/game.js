@@ -31,9 +31,9 @@ function showAuthorEditor() {
   el("aliasEditor").open = false;
   el("aliasEditor").hidden = !chat;
   if (!chat) return;
-  chat.authors.forEach((name,index) => {
+  chat.authors.forEach((name) => {
     const label = document.createElement("label");
-    label.textContent = [name,chat.hints[index]].filter(Boolean).join(" · ");
+    label.textContent = name;
     const input = document.createElement("input");
     input.maxLength = 48;
     input.placeholder = name;
@@ -67,7 +67,7 @@ el("file").onchange = async () => {
   render(current);
   el("report").textContent = t("Sohbet bu cihazda okunuyor…");
   try {
-    chat = await askReader({file,participant:t("Katılımcı")});
+    chat = await askReader({file});
     showAuthorEditor();
     el("report").textContent = t("{a} yazar · {n} uygun mesaj",{a:chat.authors.length,n:chat.eligible});
   } catch (error) {
