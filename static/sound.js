@@ -77,9 +77,31 @@ const gameSound = (() => {
     unlock();
     if (!ctx || !levels.effects) return;
     if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-    const now = ctx.currentTime;
-    note("effects", 53, now, .026, .19, "sawtooth");
-    note("effects", 45, now + .055, .034, .14, "square");
+    // A shutter blade opens, the mirror lands, and the latch settles.
+    const rate = ctx.sampleRate;
+    const sample = ctx.createBuffer(1, Math.ceil(rate * .28), rate);
+    const wave = sample.getChannelData(0);
+    function impact(start, body, spring, strength, decay) {
+      const offset = Math.round(start * rate);
+      for (let i = offset; i < wave.length; i++) {
+        const t = (i - offset) / rate;
+        const attack = 1 - Math.exp(-t / .0009);
+        const ring = Math.sin(2 * Math.PI * body * t) * Math.exp(-t / decay);
+        const snap = Math.sin(2 * Math.PI * spring * t) * Math.exp(-t / .0045);
+        const shell = Math.sin(2 * Math.PI * body * 2.47 * t) * Math.exp(-t / .009);
+        wave[i] += strength * attack * (.55 * ring + .30 * snap + .15 * shell);
+      }
+    }
+    impact(0, 740, 2400, .43, .008);
+    impact(.016, 465, 1690, .28, .010);
+    impact(.091, 248, 1360, .62, .018);
+    impact(.111, 382, 2150, .25, .011);
+    impact(.155, 563, 1820, .12, .007);
+    const shutter = ctx.createBufferSource();
+    shutter.buffer = sample;
+    shutter.connect(gains.effects);
+    shutter.onended = () => shutter.disconnect();
+    shutter.start();
   };
   card.addEventListener("click", event => {
     if (event.target !== card) return;
