@@ -28,7 +28,7 @@ const importHelp = "Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa de
 function showAuthorEditor() {
   const rows = el("aliasRows");
   rows.replaceChildren();
-  el("aliasEditor").open = false;
+  el("aliasEditor").open = !!chat;
   el("aliasEditor").hidden = !chat;
   if (!chat) return;
   chat.authors.forEach((name) => {
@@ -36,12 +36,107 @@ function showAuthorEditor() {
     label.textContent = name;
     const input = document.createElement("input");
     input.maxLength = 48;
-    input.placeholder = name;
+    input.required = true;
     input.autocomplete = "off";
     label.append(input);
     rows.append(label);
   });
 }
+const rejected = new Set();
+const reviewDialog = el("reviewDialog");
+let review = null;
+function stillReady(turn) {
+  return current?.phase === "lobby" && current.turn === turn && current.host &&
+    declaration.checked && current.players.every(p => p.ready);
+}
+function drawReview() {
+  const rows = el("reviewRows");
+  rows.replaceChildren();
+  review.deck.forEach((question,index) => {
+    const row = document.createElement("li");
+    const body = document.createElement("p");
+    body.textContent = question.body;
+    const remove = document.createElement("button");
+    remove.className = "outline";
+    remove.textContent = t("Bunu çıkar");
+    remove.onclick = () => replaceQuestion(index);
+    row.append(body,remove);
+    rows.append(row);
+  });
+}
+async function previewQuestions(s) {
+  if (starting || importing || pendingRead || !stillReady(s.turn)) return;
+  const inputs = [...el("aliasRows").querySelectorAll("input")];
+  const missing = inputs.find(input => !input.value.trim());
+  if (missing) {
+    el("aliasEditor").open = true;
+    missing.focus();
+    el("report").textContent = t("Her yazar için bir takma ad gir.");
+    return;
+  }
+  starting = true;
+  updateImportControls();
+  const options = {context:s.allowContext,aliases:inputs.map(input => input.value)};
+  try {
+    const deck = await askReader({...options,count:s.total,skip:[...rejected]});
+    if (!stillReady(s.turn) || deck.length !== s.total) return;
+    review = {deck,options,turn:s.turn};
+    drawReview();
+    el("reviewStatus").textContent = "";
+    el("confirmDeck").disabled = false;
+    reviewDialog.showModal();
+  } catch (error) {
+    el("report").textContent = t(error.message);
+  } finally {
+    starting = false;
+    updateImportControls();
+  }
+}
+async function replaceQuestion(index) {
+  if (!review || pendingRead) return;
+  const active = review;
+  rejected.add(active.deck[index].body);
+  el("confirmDeck").disabled = true;
+  try {
+    const skip = [...rejected,...active.deck.map(q => q.body)];
+    const [replacement] = await askReader({...active.options,count:1,skip});
+    if (review !== active) return;
+    if (!replacement) {
+      reviewDialog.close();
+      el("report").textContent = t("Başka uygun mesaj kalmadı. Daha az tur seç veya sohbeti değiştir.");
+      return;
+    }
+    active.deck[index] = replacement;
+    drawReview();
+    el("reviewRows").children[index].querySelector("button").focus();
+    el("confirmDeck").disabled = false;
+  } catch (error) {
+    if (review === active) el("reviewStatus").textContent = t(error.message);
+  }
+}
+reviewDialog.onclose = () => {
+  review = null;
+  el("reviewRows").replaceChildren();
+  lastView = "";
+  render(current);
+};
+el("confirmDeck").onclick = () => {
+  if (!review || pendingRead || !stillReady(review.turn)) return;
+  const {turn,deck} = review;
+  const key = body => body.toLocaleLowerCase("tr").replace(/\s+/g," ").trim();
+  const removed = new Set(Array.from(rejected,key));
+  for (const question of deck) {
+    if (removed.has(key(question.body))) return;
+    if (question.context) question.context = question.context.filter(line => !removed.has(key(line.body)));
+  }
+  // The order seen in the review should not reveal the order of play.
+  for (let i=deck.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [deck[i],deck[j]] = [deck[j],deck[i]];
+  }
+  reviewDialog.close();
+  sync({action:"start",turn,hostDeclared:true,deck});
+};
 function updateImportControls() {
   declaration.disabled = importing || starting;
   el("file").disabled = declaration.disabled || !declaration.checked || !!chat;
@@ -50,6 +145,7 @@ function updateImportControls() {
 declaration.onchange = () => {
   if (!declaration.checked) {
     chat = null;
+    rejected.clear();
     showAuthorEditor();
     reader.postMessage({clear:true});
     el("report").textContent = t(importHelp);
@@ -118,6 +214,7 @@ function render(s) {
   gameSound.update(s);
   const before = current;
   current = s;
+  if (reviewDialog.open && review && !stillReady(review.turn)) reviewDialog.close();
   deadline = performance.now() + s.remaining * 1000;
   const key = JSON.stringify({...s, remaining: 0});
   if (lastView === key) { clock(); return; }
@@ -203,27 +300,10 @@ function render(s) {
     readyButton.onclick = () => sync({action:"ready", value:myReady ? "no" : "yes", turn:s.turn});
     if (myReady) readyButton.className = "outline";
     if (s.host) {
-      const start = button(t("Maçı başlat"),"start");
-      start.disabled = !declaration.checked || starting || importing || readyCount !== s.players.length || !chat || chat.authors.length < 2 || chat.eligible < s.total;
-      start.onclick = async () => {
-        if (!declaration.checked || starting || importing || pendingRead) return;
-        start.disabled = true;
-        starting = true;
-        updateImportControls();
-        try {
-          const aliases = Array.from(el("aliasRows").querySelectorAll("input"), input => input.value);
-          const deck = await askReader({count:s.total,context:s.allowContext,aliases});
-          await sync({action:"start",turn:s.turn,hostDeclared:true,deck});
-        } catch (error) {
-          el("report").textContent = t(error.message);
-        } finally {
-          starting = false;
-          updateImportControls();
-          lastView = "";
-          render(current);
-        }
-      };
-      if (chat && chat.eligible >= 1 && chat.eligible < s.total) el("summary").textContent += t(" · Daha az tur seç.");
+      const start = button(t("Soruları gözden geçir"),"review");
+      start.disabled = !declaration.checked || starting || importing || readyCount !== s.players.length || !chat || chat.eligible - rejected.size < s.total;
+      start.onclick = () => previewQuestions(s);
+      if (chat && chat.eligible >= 1 && chat.eligible - rejected.size < s.total) el("summary").textContent += t(" · Daha az tur seç.");
     }
   } else if (s.phase === "sealed") {
     el("summary").textContent = s.host ? t("Son mesajın yazarı ve final puanları hazır.") : t("Oda sahibi sonuçları açıyor…");

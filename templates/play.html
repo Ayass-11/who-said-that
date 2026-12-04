@@ -17,7 +17,7 @@
       <p id="replaceHint" hidden>Başka bir sohbet seçmek için önce onayı kaldır.</p>
       <label>WhatsApp sohbeti<input type="file" id="file" disabled accept=".zip,.txt"></label>
       <details id="aliasEditor" hidden><summary>Yazar adlarını düzenle</summary>
-        <p>İstersen her yazara oyunda görünecek bir takma ad ver. Boş bırakırsan gösterilen ad kullanılır.</p>
+        <p>Her yazar için farklı bir takma ad gir.</p>
         <div id="aliasRows"></div>
       </details>
       <p id="report" role="status">Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.</p>
@@ -30,6 +30,13 @@
     <div id="players"></div>
   </aside>
 </div>
+<dialog id="reviewDialog" aria-labelledby="reviewTitle">
+  <h2 id="reviewTitle">Soruları gözden geçir</h2>
+  <ol id="reviewRows"></ol>
+  <p id="reviewStatus" role="status"></p>
+  <button type="button" id="confirmDeck">Onayla ve maçı başlat</button>
+  <form method="dialog"><button class="outline">Lobiye dön</button></form>
+</dialog>
 <dialog id="crewCard" aria-labelledby="crewCaption">
   <div class="crew-frame"><img src="/static/crew.webp" alt="" width="921" height="2048"></div>
   <div class="crew-footer"><span id="crewCaption">Bunu da biz yaptık.</span>

@@ -28,14 +28,15 @@ self.onmessage = async ({data}) => {
       const aliases = new Map();
       const used = new Set();
       selected.authors.forEach((author,index) => {
-        const label = data.aliases[index].trim() || author;
+        const label = data.aliases[index].trim();
+        if (!label) throw Error("Her yazar için bir takma ad gir.");
         const key = label.normalize("NFKC").toLowerCase();
         if (contactLabel(label)) throw Error("Takma adlarda telefon veya e-posta kullanma.");
         if (used.has(key)) throw Error("Her yazara farklı bir ad ver.");
         used.add(key);
         aliases.set(author,label);
       });
-      const deck = makeDeck(selected,data.count,data.context);
+      const deck = makeDeck(selected,data.count,data.context,new Set(data.skip));
       for (const question of deck) {
         question.author = aliases.get(question.author);
         question.choices = question.choices.map(name => aliases.get(name));

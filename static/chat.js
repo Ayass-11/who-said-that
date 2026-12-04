@@ -75,8 +75,12 @@ function shuffled(items) {
   }
   return list;
 }
-function makeDeck(chat, count, allowContext = false) {
-  const pool = new Map([...chat.groups].map(([a,b])=>[a,shuffled(b)]));
+function makeDeck(chat, count, allowContext = false, skip = new Set()) {
+  const pool = new Map();
+  for (const [author,indices] of chat.groups) {
+    const available = indices.filter(i => !skip.has(chat.timeline[i].body));
+    if (available.length) pool.set(author,shuffled(available));
+  }
   const deck = [];
   while (deck.length < count && pool.size) {
     for (const author of shuffled(pool.keys())) {
