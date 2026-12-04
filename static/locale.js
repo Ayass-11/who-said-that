@@ -146,9 +146,11 @@ for (const node of document.querySelectorAll("[aria-label],[placeholder]")) {
     if (Object.hasOwn(english,key)) attributes.push({node,attr,key});
   }
 }
+const bilingual = Array.from(document.querySelectorAll("[data-tr]"), node => ({node, en:node.textContent}));
 function applyLanguage() {
   document.documentElement.lang=language;
-  document.title=t("Kim Lan Bunun Şairi?");
+  document.title=language==="tr"?"Kim Lan Bunun Şairi? | WhatsApp Grup Sohbeti Oyunu":"Who Said That? | WhatsApp Group Chat Party Game";
+  for (const {node,en} of bilingual) node.textContent=language==="tr"?node.dataset.tr:en;
   for (const item of labels) {
     if (item.node.isConnected) item.node.data=item.original.replace(item.key,()=>t(item.key));
   }

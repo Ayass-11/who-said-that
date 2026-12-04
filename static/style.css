@@ -137,3 +137,6 @@ body[data-phase=playing] .last-seconds + progress::-moz-progress-bar { backgroun
 main > .lang-label {color:var(--paper)}
 .lang-picker {font:inherit;padding:6px 8px;border-radius:8px;background:var(--paper);color:var(--ink)}
 dialog .lang-label {justify-content:space-between;margin:16px 0}
+
+.game-logo {display:block;border-radius:22%;flex:none}
+@media(max-width:600px){.hero-logo{width:44px;height:44px}}

@@ -4,7 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#172e29">
-  <title>Who Said That?</title>
+  <title>Who Said That? | WhatsApp Group Chat Party Game</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="/static/favicon.png">
+  {% if request.endpoint == "home" %}
+  {% set description = "Turn your WhatsApp group chat into a party game. Play with friends and guess who wrote each message before time runs out." %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ public_root() }}">
+  <meta property="og:title" content="Who Said That?">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ public_root() }}">
+  <meta property="og:image" content="{{ public_root() }}static/logo.webp">
+  <meta name="twitter:card" content="summary">
+  {% endif %}
   <script src="/static/locale.js" defer></script>
   <link rel="stylesheet" href="/static/style.css">
 </head>

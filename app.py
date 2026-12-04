@@ -1,10 +1,12 @@
 import math
+import os
+from xml.sax.saxutils import escape
 import json
 import secrets
 import threading
 import time
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, session
+from flask import Response, Flask, abort, jsonify, redirect, render_template, request, session
 
 TOTAL = 5
 GRACE_SECONDS = 25
@@ -51,6 +53,30 @@ def sweep_rooms():
 
 
 threading.Thread(target=sweep_rooms, daemon=True).start()
+
+
+def public_root():
+    return os.environ.get("RENDER_EXTERNAL_URL", request.url_root).rstrip("/") + "/"
+
+
+app.jinja_env.globals["public_root"] = public_root
+
+
+@app.get("/robots.txt")
+def robots():
+    return Response(f"User-agent: *\nAllow: /\nSitemap: {public_root()}sitemap.xml\n", mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    return Response(f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{escape(public_root())}</loc></url></urlset>', mimetype="application/xml")
+
+
+@app.after_request
+def search_visibility(response):
+    if request.endpoint in {"play", "state", "leave"}:
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @app.post("/leave")
