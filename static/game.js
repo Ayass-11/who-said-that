@@ -24,7 +24,7 @@ let importing = false;
 let starting = false;
 const declaration = el("hostDeclaration");
 declaration.checked = false;
-const importHelp = "Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.";
+const importHelp = "Medyasız TXT veya ZIP seç. Devam mesajları yalnızca oda sahibi tur sonunda paylaşırsa gönderilir.";
 function showAuthorEditor() {
   const rows = el("aliasRows");
   rows.replaceChildren();
@@ -43,6 +43,35 @@ function showAuthorEditor() {
   });
 }
 const rejected = new Set();
+const localFollowUps = new Map();
+const followDialog = el("followDialog");
+let previewTurn = null;
+function offerFollowUp(state) {
+  const lines = localFollowUps.get(state.message);
+  if (!state.host || !state.canReveal || !lines?.length) return;
+  const preview = button(t("Devamına göz at"), "preview");
+  preview.className = "outline";
+  preview.onclick = () => {
+    previewTurn = state.turn;
+    el("privateLines").replaceChildren();
+    for (const line of lines) {
+      const p = document.createElement("p");
+      p.textContent = line.author + " · " + line.body;
+      el("privateLines").append(p);
+    }
+    followDialog.showModal();
+  };
+}
+followDialog.onclose = () => {
+  previewTurn = null;
+  el("privateLines").replaceChildren();
+};
+el("shareLines").onclick = () => {
+  const lines = localFollowUps.get(current.message);
+  if (current.turn !== previewTurn || !current.host || !current.canReveal || !lines?.length) return;
+  followDialog.close();
+  sync({action:"reveal",turn:current.turn,context:lines});
+};
 const reviewDialog = el("reviewDialog");
 let review = null;
 function stillReady(turn) {
@@ -135,7 +164,19 @@ el("confirmDeck").onclick = () => {
     [deck[i],deck[j]] = [deck[j],deck[i]];
   }
   reviewDialog.close();
-  sync({action:"start",turn,hostDeclared:true,deck});
+  localFollowUps.clear();
+  const future = new Set(deck.map(q => key(q.body)));
+  const publicDeck = deck.map(({body,author,choices,context = []}) => {
+    future.delete(key(body));
+    const lines = [];
+    for (const line of context) {
+      if (future.has(key(line.body))) break;
+      lines.push(line);
+    }
+    if (lines.length) localFollowUps.set(body,lines);
+    return {body,author,choices,hasFollowUp:lines.length > 0};
+  });
+  sync({action:"start",turn,hostDeclared:true,deck:publicDeck});
 };
 function updateImportControls() {
   declaration.disabled = importing || starting;
@@ -214,6 +255,8 @@ function render(s) {
   gameSound.update(s);
   const before = current;
   current = s;
+  if (!s.host || (s.phase === "lobby" && before && before.phase !== "lobby")) localFollowUps.clear();
+  if (followDialog.open && (!s.host || !s.canReveal || s.turn !== previewTurn)) followDialog.close();
   if (reviewDialog.open && review && !stillReady(review.turn)) reviewDialog.close();
   deadline = performance.now() + s.remaining * 1000;
   const key = JSON.stringify({...s, remaining: 0});
@@ -285,7 +328,7 @@ function render(s) {
     if (!me.guess) el("summary").textContent = t("Süre doldu · Mesajı {name} yazdı.",{name:s.answer});
     else if (me.guess !== s.answer) el("summary").textContent = t("Sen {guess} dedin · {name} yazmış.",{guess:me.guess,name:s.answer});
     if (before?.phase === "playing") accent(el("summary"));
-    if (s.host && s.canReveal) button(t("Sonra ne yazıldı?"), "reveal").className = "outline";
+    offerFollowUp(s);
     if (s.host) button(s.number === s.total ? t("Sonuçları gör") : t("Sonraki tur"),"next");
   } else if (s.phase === "lobby") {
     const readyCount = s.players.filter(p => p.ready).length;
@@ -314,7 +357,7 @@ function render(s) {
       (me.guess === s.answer ? t("Bildin! ") : me.guess ? t("Tahminin ") + me.guess + ". " : t("Tahmin gelmedi. ")) +
       "+" + me.points + t(" puan");
     showFinale(s);
-    if (s.host && s.canReveal) button(t("Sonra ne yazıldı?"), "reveal").className = "outline";
+    offerFollowUp(s);
     if (s.host) button(t("Yeniden oynamak için lobiye dön"),"replay");
   }
   const list = el("players");
@@ -495,7 +538,7 @@ async function sync(data) {
   busy = true;
   try {
     let options = {};
-    if (data?.action === "start") {
+    if (data?.action === "start" || data?.action === "reveal") {
       options = {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
     } else if (data) {
       options = {method:"POST",body:new URLSearchParams(data)};

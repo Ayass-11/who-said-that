@@ -1,5 +1,7 @@
 import math
 import os
+import re
+import unicodedata
 from xml.sax.saxutils import escape
 import json
 import secrets
@@ -136,6 +138,7 @@ def play():
 
 
 def begin_round(room, now):
+    room.pop("shared_context", None)
     room.update(index=room["index"] + 1, start=now + 1, phase="playing", revealed=False,
                 turn=secrets.token_hex(8), drafts={}, answers={})
 
@@ -156,16 +159,33 @@ def valid_deck(deck, count, allow_context):
             return False
         if len(set(choices)) != len(choices) or question.get("author") not in choices:
             return False
-        context = question.get("context", [])
-        if not isinstance(context, list) or len(context) > 3 or (context and not allow_context):
+        if question.keys() - {"body", "author", "choices", "hasFollowUp"}:
             return False
-        for line in context:
-            if not isinstance(line, dict):
-                return False
-            for key, limit in (("author", 140), ("body", 420)):
-                if not isinstance(line.get(key), str) or not 0 < len(line[key]) <= limit:
-                    return False
+        flag = question.get("hasFollowUp", False)
+        if not isinstance(flag, bool) or (flag and not allow_context):
+            return False
         seen.add(body)
+    return True
+
+
+def message_key(body):
+    return " ".join(body.translate(str.maketrans({"I": "ı", "İ": "i"})).lower().split())
+
+
+def valid_follow_up(lines, room):
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 3:
+        return False
+    future = {message_key(q["body"]) for q in room["order"][room["index"] + 1:]}
+    for line in lines:
+        if not isinstance(line, dict) or line.keys() != {"author", "body"}:
+            return False
+        author, body = line["author"], line["body"]
+        if not isinstance(author, str) or not 1 <= len(author.strip()) <= 48 or len(author) > 48:
+            return False
+        if re.search(r"@|(?:\d[\s().+\-–—/]*){6}", unicodedata.normalize("NFKC", author)):
+            return False
+        if not isinstance(body, str) or not body.strip() or len(body) > 420 or message_key(body) in future:
+            return False
     return True
 
 
@@ -227,7 +247,13 @@ def state():
                             scores=dict.fromkeys(room["names"], 0))
                 begin_round(room, now)
             elif player == room["host"] and action == "reveal" and room["phase"] in ("result", "finished") and room["allow_context"]:
-                room["revealed"] = True
+                question = room["order"][room["index"]]
+                if not room["revealed"]:
+                    lines = payload.get("context")
+                    if not question.get("hasFollowUp") or not valid_follow_up(lines, room):
+                        abort(400)
+                    room["shared_context"] = lines
+                    room["revealed"] = True
             elif player == room["host"] and action == "next" and room["phase"] == "result":
                 for pid, (_, points) in room["answers"].items():
                     room["scores"][pid] += points
@@ -237,6 +263,7 @@ def state():
                     room["scores"][pid] += points
                 room.update(phase="finished", turn=secrets.token_hex(8))
             elif player == room["host"] and action == "replay" and room["phase"] == "finished":
+                room.pop("shared_context", None)
                 room.update(phase="lobby", index=-1, order=[], ready=set(), answers={},
                             turn=secrets.token_hex(8), scores=dict.fromkeys(room["names"], 0))
         phase = room["phase"]
@@ -254,8 +281,8 @@ def state():
                     remaining=max(0, room["start"] + room["seconds"] - now), message=message,
                     choices=question.get("choices", []), answer=author if visible else None,
                     allowContext=room["allow_context"],
-                    canReveal=visible and bool(question.get("context")) and not room["revealed"],
-                    context=question.get("context", []) if visible and room["revealed"] else [],
+                    canReveal=visible and bool(question.get("hasFollowUp")) and not room["revealed"],
+                    context=room.get("shared_context", []) if visible and room["revealed"] else [],
                     selected=room["drafts"].get(player) if phase in ("playing", "result") else None,
                     submitted=player in room["answers"], count=len(room["answers"]))
         response = jsonify(data)

@@ -20,7 +20,7 @@
         <p>Her yazar için farklı bir takma ad gir.</p>
         <div id="aliasRows"></div>
       </details>
-      <p id="report" role="status">Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.</p>
+      <p id="report" role="status">Medyasız TXT veya ZIP seç. Devam mesajları yalnızca oda sahibi tur sonunda paylaşırsa gönderilir.</p>
     </div>
     <div id="finale" hidden></div><div id="actions"></div><div id="context"></div>
     <p id="status" role="status"></p>
@@ -30,6 +30,12 @@
     <div id="players"></div>
   </aside>
 </div>
+<dialog id="followDialog" aria-labelledby="followTitle">
+  <h2 id="followTitle">Yalnızca sen görüyorsun</h2>
+  <div id="privateLines"></div>
+  <button type="button" id="shareLines">Odayla paylaş</button>
+  <form method="dialog"><button class="outline">Vazgeç</button></form>
+</dialog>
 <dialog id="reviewDialog" aria-labelledby="reviewTitle">
   <h2 id="reviewTitle">Soruları gözden geçir</h2>
   <ol id="reviewRows"></ol>
@@ -54,7 +60,7 @@
   <ol><li>WhatsApp’ta oynayacağınız grubu aç. Grup bilgilerinde veya sohbet menüsünde <b>Sohbeti dışa aktar</b> seçeneğini bul.</li>
   <li><b>Medyasız</b> seçeneğini seç ve dosyayı cihazına kaydet.</li>
   <li>Lobide oluşan <b>.zip</b> dosyasını veya içindeki sohbet <b>.txt</b> dosyasını seç.</li></ol>
-  <p>Sohbet bu cihazda okunur. Odayla maç için seçilen mesajlar ve şıklar paylaşılır. Devam özelliği açıksa kısa devamlar da paylaşılır.</p>
+  <p>Sohbet bu cihazda okunur. Odayla maç için seçilen mesajlar ve şıklar paylaşılır. Devam mesajları yalnızca oda sahibi tur sonunda paylaşırsa gönderilir.</p>
   <p><small>Sohbet dosyasında adı yerine telefon numarası veya e-posta adresi görünen kişiler ve mesajları otomatik olarak oyun dışında bırakılır.</small></p>
   <form method="dialog"><button>Anladım</button></form>
 </dialog>
