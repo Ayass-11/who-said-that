@@ -100,6 +100,8 @@ function render(s) {
     p.append(author, line.body);
     el("context").append(p);
   }
+  el("cameraButton").hidden = s.phase !== "lobby";
+  if (s.phase !== "lobby" && el("crewCard").open) el("crewCard").close();
   el("infoButton").hidden = !s.host || s.phase !== "lobby";
   el("importBox").hidden = !s.host || s.phase !== "lobby";
   el("timer").max = s.seconds;

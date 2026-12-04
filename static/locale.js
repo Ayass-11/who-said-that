@@ -1,4 +1,6 @@
 const english = {
+  "Ekip fotoğrafı": "Crew photo",
+  "Bunu da biz yaptık.": "The megaminds behind this game",
   "Kim Lan Bunun Şairi?": "Who Said That?",
   "Kim Lan": "Who",
   "Bunun": "Said",

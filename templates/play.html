@@ -2,7 +2,7 @@
 <header class="mast">
   <div class="brand"><img class="game-logo" src="/static/logo.webp" width="34" height="34" alt=""><b>Kim Lan Bunun Şairi?</b></div>
   <div class="room"><span>Lobi kodu</span><strong id="code"></strong></div>
-  <div class="tools"><button id="settingsButton" class="exit" aria-haspopup="dialog">Ayarlar</button><button id="infoButton" class="exit info" aria-label="Sohbet yükleme rehberi" aria-haspopup="dialog" hidden>i</button></div>
+  <div class="tools"><button id="settingsButton" class="exit" aria-haspopup="dialog">Ayarlar</button><button id="cameraButton" class="exit camera" aria-label="Ekip fotoğrafı" aria-haspopup="dialog" hidden>📷</button><button id="infoButton" class="exit info" aria-label="Sohbet yükleme rehberi" aria-haspopup="dialog" hidden>i</button></div>
   <form method="post" action="/leave"><button class="exit">Odadan çık</button></form>
 </header>
 <div class="board">
@@ -23,6 +23,12 @@
     <div id="players"></div>
   </aside>
 </div>
+<dialog id="crewCard" aria-labelledby="crewCaption">
+  <div class="crew-frame"><img src="/static/crew.webp" alt="" width="921" height="2048"></div>
+  <div class="crew-footer"><span id="crewCaption">Bunu da biz yaptık.</span>
+    <form method="dialog"><button aria-label="Kapat">×</button></form>
+  </div>
+</dialog>
 <dialog id="settingsDialog" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Ayarlar</h2>
 <label class="lang-label"><span data-label-language>Language</span><select class="lang-picker"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
   <label for="music">Lobi müziği <output id="musicValue" for="music"></output></label><input id="music" type="range" min="0" max="100">

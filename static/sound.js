@@ -71,6 +71,22 @@ const gameSound = (() => {
       manageLoop();
     };
   }
+  const card = byId("crewCard");
+  byId("cameraButton").onclick = async () => {
+    card.showModal();
+    unlock();
+    if (!ctx || !levels.effects) return;
+    if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    note("effects", 53, now, .026, .19, "sawtooth");
+    note("effects", 45, now + .055, .034, .14, "square");
+  };
+  card.addEventListener("click", event => {
+    if (event.target !== card) return;
+    const box = card.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) card.close();
+  });
   byId("settingsButton").onclick=()=>byId("settingsDialog").showModal();
   byId("infoButton").onclick=()=>byId("infoDialog").showModal();
   byId("previewSound").onclick=()=>{ unlock(); effect([72,76]); };
