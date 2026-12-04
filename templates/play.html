@@ -12,7 +12,10 @@
     <progress id="timer" hidden aria-label="Kalan süre"></progress>
     <blockquote id="message" hidden></blockquote>
     <div id="importBox" hidden>
-      <label>WhatsApp sohbeti<input type="file" id="file" accept=".zip,.txt"></label>
+      <label class="switch"><input type="checkbox" id="hostDeclaration" autocomplete="off"><span>Bu sohbette yer alan herkese, oyunda seçilen mesajların ve yazar adlarının geçici olarak oyun sunucusuna gönderileceğini ve odadaki oyunculara gösterileceğini anlattım. Her birinden bunun için izin aldım.</span></label>
+      <p>Herkesten izin almadıysan bu sohbeti kullanma.</p>
+      <p id="replaceHint" hidden>Başka bir sohbet seçmek için önce onayı kaldır.</p>
+      <label>WhatsApp sohbeti<input type="file" id="file" disabled accept=".zip,.txt"></label>
       <p id="report" role="status">Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.</p>
     </div>
     <div id="finale" hidden></div><div id="actions"></div><div id="context"></div>

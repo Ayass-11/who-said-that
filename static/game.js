@@ -21,11 +21,30 @@ reader.onerror = () => {
   pendingRead = null;
 };
 let importing = false;
+let starting = false;
+const declaration = el("hostDeclaration");
+declaration.checked = false;
+const importHelp = "Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.";
+function updateImportControls() {
+  declaration.disabled = importing || starting;
+  el("file").disabled = declaration.disabled || !declaration.checked || !!chat;
+  el("replaceHint").hidden = !chat;
+}
+declaration.onchange = () => {
+  if (!declaration.checked) {
+    chat = null;
+    reader.postMessage({clear:true});
+    el("report").textContent = t(importHelp);
+  }
+  updateImportControls();
+  lastView = "";
+  render(current);
+};
 el("file").onchange = async () => {
   const file = el("file").files[0];
-  if (!file || importing) return;
+  if (!file || !current?.host || !declaration.checked || chat || importing || starting) return;
   importing = true;
-  el("file").disabled = true;
+  updateImportControls();
   lastView = "";
   render(current);
   el("report").textContent = t("Sohbet bu cihazda okunuyor…");
@@ -33,11 +52,12 @@ el("file").onchange = async () => {
     chat = await askReader({file});
     el("report").textContent = t("{a} yazar · {n} uygun mesaj",{a:chat.authors.length,n:chat.eligible});
   } catch (error) {
-    el("report").textContent = t(error.message) + (chat ? t(" Önceki sohbet hâlâ seçili.") : "");
+    declaration.checked = false;
+    el("report").textContent = t(error.message);
   } finally {
     importing = false;
     el("file").value = "";
-    el("file").disabled = false;
+    updateImportControls();
     lastView = "";
     render(current);
   }
@@ -165,18 +185,20 @@ function render(s) {
     if (myReady) readyButton.className = "outline";
     if (s.host) {
       const start = button(t("Maçı başlat"),"start");
-      start.disabled = importing || readyCount !== s.players.length || !chat || chat.authors.length < 2 || chat.eligible < s.total;
+      start.disabled = !declaration.checked || starting || importing || readyCount !== s.players.length || !chat || chat.authors.length < 2 || chat.eligible < s.total;
       start.onclick = async () => {
-        if (importing || pendingRead) return;
+        if (!declaration.checked || starting || importing || pendingRead) return;
         start.disabled = true;
-        el("file").disabled = true;
+        starting = true;
+        updateImportControls();
         try {
           const deck = await askReader({count:s.total,context:s.allowContext});
-          await sync({action:"start",turn:s.turn,deck});
+          await sync({action:"start",turn:s.turn,hostDeclared:true,deck});
         } catch (error) {
           el("report").textContent = t(error.message);
         } finally {
-          el("file").disabled = false;
+          starting = false;
+          updateImportControls();
           lastView = "";
           render(current);
         }

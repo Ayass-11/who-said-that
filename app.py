@@ -215,6 +215,8 @@ def state():
                         if len(room["answers"]) == len(room["names"]):
                             close_round(room)
             elif player == room["host"] and action == "start" and room["phase"] == "lobby" and room["ready"] == set(room["names"]):
+                if payload.get("hostDeclared") is not True:
+                    abort(400)
                 try:
                     deck = payload.get("deck") if request.is_json else json.loads(request.form.get("deck", ""))
                 except ValueError:

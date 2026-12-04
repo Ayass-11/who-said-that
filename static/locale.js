@@ -1,4 +1,7 @@
 const english = {
+  "Bu sohbette yer alan herkese, oyunda seçilen mesajların ve yazar adlarının geçici olarak oyun sunucusuna gönderileceğini ve odadaki oyunculara gösterileceğini anlattım. Her birinden bunun için izin aldım.": "I explained to everyone in this chat that selected messages and author names will be sent temporarily to the game server and shown to players in the room. I obtained permission from each of them.",
+  "Herkesten izin almadıysan bu sohbeti kullanma.": "Only use this chat if everyone has given permission.",
+  "Başka bir sohbet seçmek için önce onayı kaldır.": "To choose another chat, first clear the checkbox.",
   "Ekip fotoğrafı": "Crew photo",
   "Bunu da biz yaptık.": "The megaminds behind this game",
   "Kim Lan Bunun Şairi?": "Who Said That?",

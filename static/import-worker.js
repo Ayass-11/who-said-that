@@ -2,6 +2,10 @@ importScripts("chat.js");
 let selected = null;
 self.onmessage = async ({data}) => {
   try {
+    if (data.clear) {
+      selected = null;
+      return;
+    }
     if (data.file) {
       const file = data.file;
       if (!file.size) throw Error("Seçilen dosya boş.");
