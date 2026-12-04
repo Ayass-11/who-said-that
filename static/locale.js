@@ -1,4 +1,9 @@
 const english = {
+  "Katılımcı": "Participant",
+  "Yazar adlarını düzenle": "Edit author names",
+  "İstersen her yazara oyunda görünecek bir takma ad ver. Boş bırakırsan gösterilen ad kullanılır.": "Optionally give each author a nickname for the game. Leave a field blank to use the displayed name.",
+  "Takma adlarda telefon veya e-posta kullanma.": "Use nicknames without phone numbers or email addresses.",
+  "Her yazara farklı bir ad ver.": "Give each author a different name.",
   "Bu sohbette yer alan herkese, oyunda seçilen mesajların ve yazar adlarının geçici olarak oyun sunucusuna gönderileceğini ve odadaki oyunculara gösterileceğini anlattım. Her birinden bunun için izin aldım.": "I explained to everyone in this chat that selected messages and author names will be sent temporarily to the game server and shown to players in the room. I obtained permission from each of them.",
   "Herkesten izin almadıysan bu sohbeti kullanma.": "Only use this chat if everyone has given permission.",
   "Başka bir sohbet seçmek için önce onayı kaldır.": "To choose another chat, first clear the checkbox.",

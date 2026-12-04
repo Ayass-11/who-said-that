@@ -13,7 +13,12 @@ function usable(body) {
     !/^[asdfghjklş]{4,}$/.test(w) && !/[^aeıioöuü]{5}/.test(w));
   return meaningful.length > 0 && !filler.test(meaningful.join(" ")) && meaningful.join("").length >= 3;
 }
-function parseChat(text) {
+function contactLabel(name) {
+  const normalized = name.normalize("NFKC").replace(/[\p{Cf}]/gu,"");
+  return /@|(?:\p{Nd}[\s().+\-–—/]*){6}/u.test(normalized);
+}
+
+function parseChat(text, participant = "Katılımcı") {
   const authors = new Set(), messages = new Map();
   let author = "", parts = [], total = 0, multiline = 0;
   const timeline = [];
@@ -46,14 +51,17 @@ function parseChat(text) {
     if (author) authors.add(author);
   }
   finish();
-  // Use anonymous labels when WhatsApp supplies only a telephone number.
+  // Replace contact identifiers before author labels leave the parser.
   const labels = new Map();
+  const hints = [];
   let counter = 0;
   for (const name of authors) {
     let label = name;
-    if (/^\+?[\d\s().-]{6,}$/.test(name)) {
-      do { label = "Katılımcı " + ++counter; } while (authors.has(label));
+    if (contactLabel(name)) {
+      do { label = participant + " " + ++counter; } while (authors.has(label));
     }
+    const digits = name.normalize("NFKC").match(/\p{Nd}/gu) || [];
+    hints.push(label === name ? "" : name.normalize("NFKC").includes("@") ? name.trim().slice(0,1) + "•••@•••" : "•••" + digits.slice(-2).join(""));
     labels.set(name,label);
   }
   const groups = new Map();
@@ -64,7 +72,7 @@ function parseChat(text) {
     groups.get(name).push(m.index);
   }
   for (const line of timeline) line.author = labels.get(line.author);
-  return {authors:[...labels.values()],groups,total,multiline,timeline,
+  return {authors:[...labels.values()],hints,groups,total,multiline,timeline,
     eligible:[...groups.values()].reduce((n,items)=>n+items.length,0)};
 }
 function shuffled(items) {

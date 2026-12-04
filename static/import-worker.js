@@ -16,15 +16,31 @@ self.onmessage = async ({data}) => {
         if (error.constructor === Error) throw error;
         throw Error("Dosya okunamadı. ZIP içindeki sohbet TXT dosyasını seç veya sohbeti yeniden dışa aktar.");
       }
-      const chat = parseChat(raw);
+      const chat = parseChat(raw, data.participant);
       if (!chat.total) throw Error("WhatsApp mesajı bulunamadı. Medyasız dışa aktarılan sohbeti seç.");
       if (chat.authors.length < 2) throw Error("Oyunda şık oluşturmak için en az iki kişinin mesaj yazmış olması gerekiyor.");
       if (!chat.eligible) throw Error("Bu sohbette soru olarak kullanılabilecek mesaj bulunamadı.");
       selected = chat;
-      self.postMessage({value:{authors:chat.authors,eligible:chat.eligible}});
+      self.postMessage({value:{authors:chat.authors,hints:chat.hints,eligible:chat.eligible}});
     } else {
       if (!selected || data.count > selected.eligible) throw Error("Tur sayısını uygun mesaj sayısına göre azalt.");
-      self.postMessage({value:makeDeck(selected,data.count,data.context)});
+      const aliases = new Map();
+      const used = new Set();
+      selected.authors.forEach((author,index) => {
+        const label = data.aliases[index].trim() || author;
+        const key = label.normalize("NFKC").toLowerCase();
+        if (contactLabel(label)) throw Error("Takma adlarda telefon veya e-posta kullanma.");
+        if (used.has(key)) throw Error("Her yazara farklı bir ad ver.");
+        used.add(key);
+        aliases.set(author,label);
+      });
+      const deck = makeDeck(selected,data.count,data.context);
+      for (const question of deck) {
+        question.author = aliases.get(question.author);
+        question.choices = question.choices.map(name => aliases.get(name));
+        for (const line of question.context || []) line.author = aliases.get(line.author);
+      }
+      self.postMessage({value:deck});
     }
   } catch (error) {
     self.postMessage({error:error.message});

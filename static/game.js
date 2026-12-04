@@ -25,6 +25,23 @@ let starting = false;
 const declaration = el("hostDeclaration");
 declaration.checked = false;
 const importHelp = "Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.";
+function showAuthorEditor() {
+  const rows = el("aliasRows");
+  rows.replaceChildren();
+  el("aliasEditor").open = false;
+  el("aliasEditor").hidden = !chat;
+  if (!chat) return;
+  chat.authors.forEach((name,index) => {
+    const label = document.createElement("label");
+    label.textContent = [name,chat.hints[index]].filter(Boolean).join(" · ");
+    const input = document.createElement("input");
+    input.maxLength = 48;
+    input.placeholder = name;
+    input.autocomplete = "off";
+    label.append(input);
+    rows.append(label);
+  });
+}
 function updateImportControls() {
   declaration.disabled = importing || starting;
   el("file").disabled = declaration.disabled || !declaration.checked || !!chat;
@@ -33,6 +50,7 @@ function updateImportControls() {
 declaration.onchange = () => {
   if (!declaration.checked) {
     chat = null;
+    showAuthorEditor();
     reader.postMessage({clear:true});
     el("report").textContent = t(importHelp);
   }
@@ -49,7 +67,8 @@ el("file").onchange = async () => {
   render(current);
   el("report").textContent = t("Sohbet bu cihazda okunuyor…");
   try {
-    chat = await askReader({file});
+    chat = await askReader({file,participant:t("Katılımcı")});
+    showAuthorEditor();
     el("report").textContent = t("{a} yazar · {n} uygun mesaj",{a:chat.authors.length,n:chat.eligible});
   } catch (error) {
     declaration.checked = false;
@@ -192,7 +211,8 @@ function render(s) {
         starting = true;
         updateImportControls();
         try {
-          const deck = await askReader({count:s.total,context:s.allowContext});
+          const aliases = Array.from(el("aliasRows").querySelectorAll("input"), input => input.value);
+          const deck = await askReader({count:s.total,context:s.allowContext,aliases});
           await sync({action:"start",turn:s.turn,hostDeclared:true,deck});
         } catch (error) {
           el("report").textContent = t(error.message);
