@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block content %}
+<header class="mast">
+  <div class="brand"><span class="mark" aria-hidden="true">”</span><b>Kim Lan Bunun Şairi?</b></div>
+  <div class="room"><span>Lobi kodu</span><strong id="code"></strong></div>
+  <div class="tools"><button id="settingsButton" class="exit" aria-haspopup="dialog">Ayarlar</button><button id="infoButton" class="exit info" aria-label="Sohbet yükleme rehberi" aria-haspopup="dialog" hidden>i</button></div>
+  <form method="post" action="/leave"><button class="exit">Odadan çık</button></form>
+</header>
+<div class="board">
+  <article class="paper stage">
+    <div class="stage-head"><h1 id="title">Lobi açılıyor…</h1><span id="roundCount" hidden></span></div>
+    <p id="summary"></p>
+    <progress id="timer" hidden aria-label="Kalan süre"></progress>
+    <blockquote id="message" hidden></blockquote>
+    <div id="importBox" hidden>
+      <label>WhatsApp sohbeti<input type="file" id="file" accept=".zip,.txt"></label>
+      <p id="report" role="status">Medyasız TXT veya ZIP seç. Mesaj devamı açıksa kısa devamlar da maç için paylaşılır.</p>
+    </div>
+    <div id="finale" hidden></div><div id="actions"></div><div id="context"></div>
+    <p id="status" role="status"></p>
+  </article>
+  <aside class="roster">
+    <div class="side-head"><h2 id="sideTitle">Oyuncular</h2><span id="playerCount"></span></div>
+    <div id="players"></div>
+  </aside>
+</div>
+<dialog id="settingsDialog" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Ayarlar</h2>
+<label class="lang-label"><span data-label-language>Language</span><select class="lang-picker"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+  <label for="music">Lobi müziği <output id="musicValue" for="music"></output></label><input id="music" type="range" min="0" max="100">
+  <label for="effects">Oyun efektleri <output id="effectsValue" for="effects"></output></label><input id="effects" type="range" min="0" max="100">
+  <button id="previewSound" class="outline">Efekti dinle</button>
+  <form method="dialog"><button>Kapat</button></form>
+</dialog>
+<dialog id="infoDialog" aria-labelledby="infoTitle"><h2 id="infoTitle">Hangi dosyayı seçmeliyim?</h2>
+  <ol><li>WhatsApp’ta oynayacağınız grubu aç. Grup bilgilerinde veya sohbet menüsünde <b>Sohbeti dışa aktar</b> seçeneğini bul.</li>
+  <li><b>Medyasız</b> seçeneğini seç ve dosyayı cihazına kaydet.</li>
+  <li>Lobide oluşan <b>.zip</b> dosyasını veya içindeki sohbet <b>.txt</b> dosyasını seç.</li></ol>
+  <p>Sohbet bu cihazda okunur. Odayla maç için seçilen mesajlar ve şıklar paylaşılır. Devam özelliği açıksa kısa devamlar da paylaşılır.</p>
+  <form method="dialog"><button>Anladım</button></form>
+</dialog>
+<script src="/static/sound.js" defer></script><script src="/static/game.js" defer></script>
+{% endblock %}

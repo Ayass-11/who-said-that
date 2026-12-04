@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: who-said-that
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: waitress-serve --listen=0.0.0.0:$PORT --threads=8 app:app
+    healthCheckPath: /

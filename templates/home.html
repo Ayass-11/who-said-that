@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<label class="lang-label"><span data-label-language>Language</span><select class="lang-picker"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+<div class="home">
+  <section class="intro">
+    <div class="mark hero-mark" aria-hidden="true">”</div>
+    <h1>Kim Lan<br>Bunun <em>Şairi?</em></h1>
+    <p>Grubun mesajlarından oynanan tahmin oyunu.</p>
+  </section>
+  <form method="post" class="paper join">
+    <h2>Oyuna gir</h2>
+    <label>Oyuncu adın<input name="name" required maxlength="24" autocomplete="nickname" placeholder="Grupta sana ne diyorlar?" value="{{ request.form.get('name','') }}"></label>
+    <button name="action" value="create">Lobi oluştur</button>
+    <hr>
+    <label>Lobi kodu<input name="code" maxlength="5" placeholder="5 karakter" value="{{ request.form.get('code','') }}" autocapitalize="characters"></label>
+    <button class="outline" name="action" value="join">Lobiye katıl</button>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  </form>
+</div>{% endblock %}
