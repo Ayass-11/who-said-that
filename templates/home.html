@@ -8,6 +8,7 @@
   </section>
   <form method="post" class="paper join">
     <h2>Oyuna gir</h2>
+    {% include "privacy_notice.html" %}
     <label>Oyuncu adın<input name="name" required maxlength="24" autocomplete="nickname" placeholder="Grupta sana ne diyorlar?" value="{{ request.form.get('name','') }}"></label>
     <button name="action" value="create">Lobi oluştur</button>
     <hr>

@@ -150,3 +150,8 @@ dialog .lang-label {justify-content:space-between;margin:16px 0}
 .crew-footer form {margin:0}
 .crew-footer button {background:none;color:#405446;padding:4px 8px;font-size:22px}
 @media(prefers-reduced-motion:reduce){#crewCard[open] img {animation:none}}
+
+.privacy-notice {margin:12px 0;color:var(--ink);font-size:.92rem}
+.privacy-notice summary {cursor:pointer;color:var(--green);font-weight:650}
+.privacy-notice h3 {margin:16px 0 4px;font-size:1rem}
+.privacy-notice p {line-height:1.55}
