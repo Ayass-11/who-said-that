@@ -12,10 +12,11 @@
     <progress id="timer" hidden aria-label="Kalan süre"></progress>
     <blockquote id="message" hidden></blockquote>
     <div id="importBox" hidden>
-    {% include "privacy_notice.html" %}
       <label class="switch"><input type="checkbox" id="hostDeclaration" autocomplete="off"><span>Bu sohbette yer alan herkese, oyunda seçilen mesajların ve yazar adlarının geçici olarak oyun sunucusuna gönderileceğini ve odadaki oyunculara gösterileceğini anlattım. Her birinden bunun için izin aldım.</span></label>
       <p>Herkesten izin almadıysan bu sohbeti kullanma.</p>
       <p id="replaceHint" hidden>Başka bir sohbet seçmek için önce onayı kaldır.</p>
+    <p data-tr="Sohbet dosyan cihazında kalır. Maçı başlattığında onayladığın sorular ve takma adlar oyun sunucusuna gönderilir.">Your chat file stays on your device. Starting the game sends the approved questions and nicknames to the game server.</p>
+    {% include "privacy_notice.html" %}
       <label>WhatsApp sohbeti<input type="file" id="file" disabled accept=".zip,.txt"></label>
       <details id="aliasEditor" hidden><summary>Yazar adlarını düzenle</summary>
         <p>Her yazar için farklı bir takma ad gir.</p>
