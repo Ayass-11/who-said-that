@@ -30,16 +30,25 @@ function showAuthorEditor() {
   rows.replaceChildren();
   el("aliasEditor").open = !!chat;
   el("aliasEditor").hidden = !chat;
+  el("filters").hidden = !chat;
   if (!chat) return;
   chat.authors.forEach((name) => {
     const label = document.createElement("label");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = true;
+    toggle.setAttribute("aria-label",name);
+    const row = document.createElement("div");
     label.textContent = name;
     const input = document.createElement("input");
     input.maxLength = 48;
     input.required = true;
     input.autocomplete = "off";
     label.append(input);
-    rows.append(label);
+    toggle.onchange = () => { input.disabled = !toggle.checked; recount(); };
+    input.placeholder = t("Takma ad");
+    row.append(toggle,label);
+    rows.append(row);
   });
 }
 const rejected = new Set();
@@ -95,8 +104,8 @@ function drawReview() {
 }
 async function previewQuestions(s) {
   if (starting || importing || pendingRead || !stillReady(s.turn)) return;
-  const inputs = [...el("aliasRows").querySelectorAll("input")];
-  const missing = inputs.find(input => !input.value.trim());
+  const inputs = [...el("aliasRows").querySelectorAll("input:not([type=checkbox])")];
+  const missing = inputs.find(input => !input.disabled && !input.value.trim());
   if (missing) {
     el("aliasEditor").open = true;
     missing.focus();
@@ -105,9 +114,9 @@ async function previewQuestions(s) {
   }
   starting = true;
   updateImportControls();
-  const options = {context:s.allowContext,aliases:inputs.map(input => input.value)};
+  const options = {filters:filters(),context:s.allowContext,aliases:inputs.map(input => input.value)};
   try {
-    const deck = await askReader({...options,count:s.total,skip:[...rejected]});
+    const deck = await askReader({...options,count:s.total,skip:skipped()});
     if (!stillReady(s.turn) || deck.length !== s.total) return;
     review = {deck,options,turn:s.turn};
     drawReview();
@@ -115,7 +124,9 @@ async function previewQuestions(s) {
     el("confirmDeck").disabled = false;
     reviewDialog.showModal();
   } catch (error) {
+    el("aliasEditor").open=true;
     el("report").textContent = t(error.message);
+    toast(t(error.message));
   } finally {
     starting = false;
     updateImportControls();
@@ -124,12 +135,13 @@ async function previewQuestions(s) {
 async function replaceQuestion(index) {
   if (!review || pendingRead) return;
   const active = review;
-  rejected.add(active.deck[index].body);
+  const removedBody = active.deck[index].body;
+  rejected.add(removedBody);
   el("confirmDeck").disabled = true;
   try {
-    const skip = [...rejected,...active.deck.map(q => q.body)];
+    const skip = [...skipped(),...active.deck.map(q => q.body)];
     const [replacement] = await askReader({...active.options,count:1,skip});
-    if (review !== active) return;
+    if (review !== active) { recount(); return; }
     if (!replacement) {
       reviewDialog.close();
       el("report").textContent = t("Başka uygun mesaj kalmadı. Daha az tur seç veya sohbeti değiştir.");
@@ -140,11 +152,15 @@ async function replaceQuestion(index) {
     el("reviewRows").children[index].querySelector("button").focus();
     el("confirmDeck").disabled = false;
   } catch (error) {
-    if (review === active) el("reviewStatus").textContent = t(error.message);
+    if (review === active) {
+      reviewDialog.close();
+      toast(t("Başka uygun mesaj kalmadı. Daha az tur seç veya sohbeti değiştir."));
+    } else recount();
   }
 }
 reviewDialog.onclose = () => {
   review = null;
+  if (current.phase==="lobby" && rejected.size && !pendingRead) recount();
   el("reviewRows").replaceChildren();
   lastView = "";
   render(current);
@@ -176,10 +192,11 @@ el("confirmDeck").onclick = () => {
     if (lines.length) localFollowUps.set(body,lines);
     return {body,author,choices,hasFollowUp:lines.length > 0};
   });
+  staged=publicDeck.map(q=>q.body);
   sync({action:"start",turn,hostDeclared:true,deck:publicDeck});
 };
 function updateImportControls() {
-  declaration.disabled = importing || starting;
+  declaration.disabled = importing || starting || checking;
   el("file").disabled = declaration.disabled || !declaration.checked || !!chat;
   el("replaceHint").hidden = !chat;
 }
@@ -187,6 +204,9 @@ declaration.onchange = () => {
   if (!declaration.checked) {
     chat = null;
     rejected.clear();
+    played.clear();
+    staged=[];
+    el("from").value=el("to").value="";
     showAuthorEditor();
     reader.postMessage({clear:true});
     el("report").textContent = t(importHelp);
@@ -206,7 +226,7 @@ el("file").onchange = async () => {
   try {
     chat = await askReader({file});
     showAuthorEditor();
-    el("report").textContent = t("{a} yazar · {n} uygun mesaj",{a:chat.authors.length,n:chat.eligible});
+    await recount();
   } catch (error) {
     declaration.checked = false;
     el("report").textContent = t(error.message);
@@ -264,6 +284,7 @@ function render(s) {
   lastView = key;
   if (s.phase !== "playing") el("summary").classList.remove("last-seconds");
   document.body.dataset.phase = s.phase;
+  partyPhase(s,before);
   document.body.dataset.verdict = "";
   const editingRounds = document.activeElement.id === "roundDraft";
   el("code").textContent = s.code;
@@ -287,7 +308,10 @@ function render(s) {
   el("timer").hidden = s.phase !== "playing";
   el("sideTitle").textContent = {lobby:t("Oyuncular"),playing:t("Puanlar"),result:t("Kim kimi seçti?"),sealed:t("Final öncesi puanlar"),finished:t("Sıralama")}[s.phase];
   el("message").hidden = !["playing","result"].includes(s.phase);
-  el("message").textContent = "“" + s.message + "”";
+  if (before?.turn!==s.turn || before?.phase!==s.phase) {
+    el("message").textContent = "“" + s.message + "”";
+    el("message").scrollTop = 0;
+  }
   el("title").textContent = {lobby:t("Oyun lobisi"),sealed:t("Son tahminler kilitlendi"),finished:t("Maç podyumu"),playing:t("Kim yazdı?"),result:t("Tur sonucu")}[s.phase];
   el("finale").hidden = s.phase !== "finished";
   if (s.phase === "playing") {
@@ -323,6 +347,7 @@ function render(s) {
         line.classList.add("miss");
         line.textContent += t(" · Senin tahminin");
       }
+      votes(line,s,name);
       el("actions").append(line);
     }
     if (!me.guess) el("summary").textContent = t("Süre doldu · Mesajı {name} yazdı.",{name:s.answer});
@@ -344,9 +369,9 @@ function render(s) {
     if (myReady) readyButton.className = "outline";
     if (s.host) {
       const start = button(t("Soruları gözden geçir"),"review");
-      start.disabled = !declaration.checked || starting || importing || readyCount !== s.players.length || !chat || chat.eligible - rejected.size < s.total;
+      start.disabled = !declaration.checked || checking || chat?.active < 2 || starting || importing || readyCount !== s.players.length || !chat || chat.eligible < s.total;
       start.onclick = () => previewQuestions(s);
-      if (chat && chat.eligible >= 1 && chat.eligible - rejected.size < s.total) el("summary").textContent += t(" · Daha az tur seç.");
+      if (chat && chat.eligible < s.total) el("summary").textContent += t(" · Daha az tur seç.");
     }
   } else if (s.phase === "sealed") {
     el("summary").textContent = s.host ? t("Son mesajın yazarı ve final puanları hazır.") : t("Oda sahibi sonuçları açıyor…");
@@ -376,7 +401,7 @@ function render(s) {
     const avatar = document.createElement("span");
     avatar.className = "avatar";
     avatar.setAttribute("aria-hidden","true");
-    avatar.textContent = Array.from(p.name)[0].toLocaleUpperCase("tr");
+    avatar.append(face(p.avatar));
     const palette = ["#dfed9e","#ffbe9f","#cbceff","#b3dbd2","#f8d698"];
     const tint = Array.from(p.name).reduce((n,c)=>n+c.codePointAt(0),0);
     avatar.style.background = palette[tint % palette.length];
@@ -391,6 +416,7 @@ function render(s) {
     points.className = p.ready ? "points ready" : "points";
     points.textContent = s.phase === "lobby" ? (p.ready ? t("✓ Hazır") : t("Bekliyor")) : p.score + t(" puan");
     row.append(avatar,identity,points);
+    playerTools(row,p,s);
     if (s.phase === "result") {
       const vote = document.createElement("small");
       vote.className = "vote";
@@ -454,6 +480,7 @@ function showFinale(s) {
   if (tiers.size) box.append(podium);
   else box.append(element("p",t("Bu maçta kimse puan alamadı.")));
   box.append(table);
+  showAwards(box,s);
 }
 function addSettings(s) {
   const settings = document.createElement("div");
@@ -543,8 +570,13 @@ async function sync(data) {
     } else if (data) {
       options = {method:"POST",body:new URLSearchParams(data)};
     }
-    const r = await fetch("/state",options);
-    if (r.status === 403) { location.replace("/"); return; }
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),10000);
+    let r;
+    try { r = await fetch("/state",{...options,signal:controller.signal}); }
+    finally { clearTimeout(timeout); }
+    if (r.status === 403) { location.replace("/#expired"); return; }
+    if (r.status===400) { toast(t("İşlem kabul edilmedi.")); return; }
     if (!r.ok) throw Error();
     render(await r.json());
     el("status").textContent = current.phase === "playing" && !current.submitted ? t("Süre dolarsa seçili şık otomatik kilitlenir.") : "";
@@ -555,13 +587,16 @@ async function sync(data) {
     if (pending.length) sync(pending.shift());
   }
 }
+setupParty();
 sync();
-setInterval(sync, 350);
+setInterval(()=>{ if(current?.phase==="playing") sync(); },350);
+setInterval(()=>{ if(current?.phase!=="playing") sync(); },950);
 setInterval(clock, 100);
 
 window.addEventListener("languagechange-game", () => {
   if (!current) return;
   lastView = "";
   render(current);
-  if (chat && !importing) el("report").textContent = t("{a} yazar · {n} uygun mesaj",{a:chat.authors.length,n:chat.eligible});
+  if (chat && !importing) reportPool();
+  for (const input of el("aliasRows").querySelectorAll("input[placeholder]")) input.placeholder=t("Takma ad");
 });

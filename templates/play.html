@@ -5,6 +5,20 @@
   <div class="tools"><button id="settingsButton" class="exit" aria-haspopup="dialog">Ayarlar</button><button id="cameraButton" class="exit camera" aria-label="Ekip fotoğrafı" aria-haspopup="dialog" hidden>📷</button><button id="infoButton" class="exit info" aria-label="Sohbet yükleme rehberi" aria-haspopup="dialog" hidden>i</button></div>
   <form method="post" action="/leave"><button class="exit">Odadan çık</button></form>
 </header>
+<div id="inviteBar" hidden>
+  <button id="inviteButton">＋ Arkadaş çağır</button>
+  <button id="copyButton" class="exit">Bağlantıyı kopyala</button>
+
+</div>
+<dialog id="inviteDialog" aria-labelledby="inviteTitle">
+  <h2 id="inviteTitle">Lobiye katıl</h2>
+  <img id="qr" alt="QR" width="204" height="204">
+  <input id="inviteUrl" readonly aria-label="Davet bağlantısı">
+  <button id="sendInvite">Paylaş</button>
+  <a id="whatsapp" rel="noreferrer noopener" target="_blank">WhatsApp</a>
+  <form method="dialog"><button class="outline">Kapat</button></form>
+</dialog>
+<div id="toast" role="status" hidden></div>
 <div class="board">
   <article class="paper stage">
     <div class="stage-head"><h1 id="title">Lobi açılıyor…</h1><span id="roundCount" hidden></span></div>
@@ -16,13 +30,20 @@
       <p>Herkesten izin almadıysan bu sohbeti kullanma.</p>
       <p id="replaceHint" hidden>Başka bir sohbet seçmek için önce onayı kaldır.</p>
       <label>WhatsApp sohbeti<input type="file" id="file" disabled accept=".zip,.txt"></label>
+      <section id="filters" hidden>
+        <div class="dates"><label>Başlangıç<input id="from" type="date"></label><label>Bitiş<input id="to" type="date"></label></div>
+        <label class="switch"><input id="us" type="checkbox">Dosya tarihi ay/gün/yıl biçiminde</label>
+        <label class="switch"><input id="quality" type="checkbox" checked>En az üç kelimelik mesajlar</label>
+        <button id="resetSeen" class="outline" hidden>Oynanan soruları havuza al</button>
+      </section>
       <details id="aliasEditor" hidden><summary>Yazar adlarını düzenle</summary>
         <p>Her yazar için farklı bir takma ad gir.</p>
+        <p>İstemediğin kişilerin işaretini kaldır. Kendi mesajınla ilgili ödül için takma adın oyuncu adınla aynı olmalı.</p>
         <div id="aliasRows"></div>
       </details>
       <p id="report" role="status">Medyasız TXT veya ZIP seç. Devam mesajları yalnızca oda sahibi tur sonunda paylaşırsa gönderilir.</p>
     </div>
-    <div id="finale" hidden></div><div id="actions"></div><div id="context"></div>
+    <p id="highlight" hidden></p><div id="finale" hidden></div><div id="actions"></div><div id="context"></div>
     <p id="status" role="status"></p>
   </article>
   <aside class="roster">
@@ -64,5 +85,5 @@
   <p><small>Sohbet dosyasında adı yerine telefon numarası veya e-posta adresi görünen kişiler ve mesajları otomatik olarak oyun dışında bırakılır.</small></p>
   <form method="dialog"><button>Anladım</button></form>
 </dialog>
-<script src="/static/sound.js" defer></script><script src="/static/game.js" defer></script>
+<script src="/static/sound.js" defer></script><script src="/static/party.js" defer></script><script src="/static/game.js" defer></script>
 {% endblock %}

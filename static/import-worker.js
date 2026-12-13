@@ -24,10 +24,17 @@ self.onmessage = async ({data}) => {
       selected = chat;
       self.postMessage({value:{authors:chat.authors,eligible:chat.eligible}});
     } else {
-      if (!selected || data.count > selected.eligible) throw Error("Tur sayısını uygun mesaj sayısına göre azalt.");
+      const skip = new Set(data.skip);
+      const filtered = filterChat(selected, data.filters, skip);
+      if (data.check) {
+        self.postMessage({value:{eligible:filtered.eligible, active:filtered.authors.length}});
+        return;
+      }
+      if (filtered.authors.length < 2 || data.count > filtered.eligible) throw Error("Tur sayısını uygun mesaj sayısına göre azalt.");
       const aliases = new Map();
       const used = new Set();
       selected.authors.forEach((author,index) => {
+        if (!data.filters.enabled[index]) return;
         const label = data.aliases[index].trim();
         if (!label) throw Error("Her yazar için bir takma ad gir.");
         const key = label.normalize("NFKC").toLowerCase();
@@ -36,7 +43,7 @@ self.onmessage = async ({data}) => {
         used.add(key);
         aliases.set(author,label);
       });
-      const deck = makeDeck(selected,data.count,data.context,new Set(data.skip));
+      const deck = makeDeck(filtered,data.count,data.context,skip);
       for (const question of deck) {
         question.author = aliases.get(question.author);
         question.choices = question.choices.map(name => aliases.get(name));

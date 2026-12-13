@@ -1,4 +1,39 @@
 const english = {
+  "{name} liderliği aldı!":"{name} took the lead!",
+  "{n} doğru":"{n} correct",
+  "Lobi bağlantın sona erdi.":"Your room session ended.",
+  "Avatar seç":"Choose your avatar",
+  "＋ Arkadaş çağır":"＋ Invite friends",
+  "Bağlantıyı kopyala":"Copy link",
+  "Davet bağlantısı":"Invite link",
+  "Paylaş":"Share",
+  "Bağlantı kopyalandı":"Link copied",
+  "Başlangıç":"From",
+  "Bitiş":"To",
+  "Dosya tarihi ay/gün/yıl biçiminde":"Dates use month/day/year",
+  "En az üç kelimelik mesajlar":"Messages with at least three words",
+  "Oynanan soruları havuza al":"Allow previous questions again",
+  "İstemediğin kişilerin işaretini kaldır. Kendi mesajınla ilgili ödül için takma adın oyuncu adınla aynı olmalı.":"Uncheck people to exclude them. For the own-message award, match the alias to the player name.",
+  "Takma ad":"Alias",
+  "En az iki yazar seç.":"Select at least two authors.",
+  "Dürt":"Nudge",
+  "Çıkar":"Remove",
+  "{name} lobiden çıkarılsın mı?":"Remove {name} from the lobby?",
+  "Oda sahibi seni bekliyor!":"The host is waiting for you!",
+  "Kimse bilemedi!":"Nobody got it!",
+  "Sadece {name} bildi!":"Only {name} got it!",
+  "{name} · Üst üste {n} doğru!":"{name} · {n} in a row!",
+  "{n} kişiden {k} doğru tahmin":"{k} out of {n} got it right",
+  "İşlem kabul edilmedi.":"Action rejected.",
+  "Grubun hafızası":"Group historian",
+  "Gruba yabancı":"Out of the loop",
+  "Refleks canavarı":"Quick draw",
+  "Kendini tanımıyor":"Forgot my own words",
+  "Ruh ikizi":"Soulmate",
+  "Saplantılı":"One-track mind",
+  "Bukalemun":"Chameleon",
+  "yanlış":"missed",
+  "Maç ödülleri":"Match awards",
   "Sohbet dosyasında adı yerine telefon numarası veya e-posta adresi görünen kişiler ve mesajları otomatik olarak oyun dışında bırakılır.": "People shown by phone number or email address in the chat export and their messages are automatically excluded from the game.",
   "Telefon ve e-posta ile görünen yazarlar çıkarıldığında en az iki yazar kalmalı.": "At least two authors must remain after excluding phone numbers and email addresses.",
   "Yazar adlarını düzenle": "Edit author names",
@@ -145,8 +180,8 @@ const english = {
   " sn": " s"
 };
 
-let language = "en";
-try { if (localStorage.getItem("wst-language") === "tr") language = "tr"; } catch {}
+let language = navigator.language.startsWith("tr") ? "tr" : "en";
+try { language = localStorage.getItem("wst-language") || language; } catch {}
 function t(key, values = {}) {
   const template = language === "en" ? english[key] ?? key : key;
   return template.replace(/\{(\w+)\}/g,(token,name)=>Object.hasOwn(values,name) ? String(values[name]) : token);

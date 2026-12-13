@@ -3,6 +3,8 @@ const header = /^\[?(\d{1,4}[./-]\d{1,2}[./-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2
 const media = /(?:<medya dahil edilmedi>|<media omitted>|\b(?:görüntü|video|ses|belge|çıkartma|gif|image|sticker|audio|document) (?:dahil edilmedi|omitted)\b|^(?:bu mesaj silindi|bu mesajı sildiniz|this message was deleted|you deleted this message)[.!]?$|<attached:|\(dosya ekli\))/iu;
 const filler = /^(?:evet|hayır|aynen|tamam|hmm+|tamamdır|ok(?:ay)?|tm+|peki|sağ ol|teşekkürler|yok|var|yes|no|yeah|yep|yup|nope|sure|thanks|thank you|alright|lmao|lmfao)$/iu;
 function shareable(body) {
+  const normalized = body.normalize("NFKC").replace(/[\p{Cf}]/gu, "");
+  if (contactLabel(normalized) || /(?:şifre|parola|password|iban|doğrulama kodu|verification code|konumum|ev adresi|maps\.app|wa\.me)/iu.test(normalized)) return false;
   return body.length > 0 && body.length <= 420 && !media.test(body) && ! /https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.\w+|(?:\d[ ()-]*){9}/i.test(body);
 }
 function usable(body) {
@@ -75,6 +77,40 @@ function shuffled(items) {
   }
   return list;
 }
+function isoDate(raw, us) {
+  let [d,m,y] = raw.split(/[.\/-]/);
+  if (d.length===4) [y,d]=[d,y];
+  else if (us) [d,m]=[m,d];
+  if (y.length===2) y="20"+y;
+  return [y,m.padStart(2,"0"),d.padStart(2,"0")].join("-");
+}
+
+// Reuse the original timeline so a hidden author never extends the context window.
+function filterChat(chat, filters, skip) {
+  const authors = chat.authors.filter((_,i)=>filters.enabled[i]);
+  const allowed = new Set(authors);
+  const groups = new Map();
+  let eligible = 0;
+  function included(line) {
+    if (!line || !allowed.has(line.author)) return false;
+    const date = isoDate(line.day,filters.us);
+    return (!filters.from || date>=filters.from) && (!filters.to || date<=filters.to);
+  }
+  for (const author of authors) {
+    const names = author.toLocaleLowerCase("tr").match(/\p{L}{3,}/gu) || [];
+    const indices = (chat.groups.get(author) || []).filter(i=>{
+      const line = chat.timeline[i];
+      if (!included(line) || skip.has(line.body)) return false;
+      const words = line.body.toLocaleLowerCase("tr").match(/\p{L}+/gu) || [];
+      if (names.some(n=>words.includes(n))) return false;
+      return !filters.quality || (words.length>=3 && words.join("").length>=10);
+    });
+    if (indices.length) groups.set(author,indices);
+    eligible += indices.length;
+  }
+  return {authors,groups,eligible,timeline:chat.timeline,included};
+}
+
 function makeDeck(chat, count, allowContext = false, skip = new Set()) {
   const pool = new Map();
   for (const [author,indices] of chat.groups) {
@@ -92,7 +128,7 @@ function makeDeck(chat, count, allowContext = false, skip = new Set()) {
       if (allowContext) {
         question.context = [];
         for (const line of chat.timeline.slice(index+1,index+4)) {
-          if (!line) continue;
+          if (!line || (chat.included && !chat.included(line))) continue;
           const gap = line.minute - original.minute;
           if (line.day !== original.day || gap < 0 || gap > 30) break;
           if (line.body) question.context.push({author:line.author,body:line.body});

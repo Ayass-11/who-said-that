@@ -1,4 +1,7 @@
 import math
+import qrcode
+from qrcode.image.svg import SvgPathImage
+from collections import Counter
 import os
 import re
 import unicodedata
@@ -11,7 +14,8 @@ import time
 from flask import Response, Flask, abort, jsonify, redirect, render_template, request, session
 
 TOTAL = 5
-GRACE_SECONDS = 25
+GRACE_SECONDS = 60
+AVATARS = ("🐸", "🐙", "🐥", "🦊", "🐼", "👾", "🐳", "🐱")
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 96 * 1024 * 1024
@@ -20,7 +24,53 @@ rooms = {}
 lock = threading.Lock()
 
 
+def record_round(room):
+    author = room["order"][room["index"]]["author"]
+    for pid, stats in room["stats"].items():
+        guess = room["answers"].get(pid, (None, 0))[0]
+        if guess:
+            stats["picks"][guess] += 1
+        if guess == author:
+            stats["hits"][author] += 1
+            stats["streak"] += 1
+            stats["best"] = min(stats["best"], room["times"].get(pid, room["seconds"]))
+        else:
+            stats["streak"] = 0
+            if guess and room["names"][pid].casefold() == author.casefold():
+                stats["own"] += 1
+
+
+def awards(room):
+    result = []
+
+    def award(title, values, minimum=1, lowest=False):
+        if not values:
+            return
+        target = (min if lowest else max)(values.values())
+        if target < minimum:
+            return
+        winners = [label for label, val in values.items() if val == target]
+        result.append(dict(title=title, winners=winners, value=target))
+
+    players = {room["names"][pid]: stats for pid, stats in room["stats"].items()}
+    hits = {name: sum(s["hits"].values()) for name, s in players.items()}
+    award("Grubun hafızası", hits)
+    if len(set(hits.values())) > 1:
+        award("Gruba yabancı", hits, 0, True)
+    award("Refleks canavarı", {n: round(s["best"], 2) for n,s in players.items() if hits[n]}, 0, True)
+    award("Kendini tanımıyor", {n:s["own"] for n,s in players.items()})
+    for field, title in (("picks","Saplantılı"), ("hits","Ruh ikizi")):
+        award(title, {f"{n} → {a}":count for n,s in players.items()
+                      for a,count in s[field].items() if n.casefold() != a.casefold()}, 2)
+    appearances = Counter(q["author"] for q in room["order"])
+    missed = {a: 100 - round(100 * sum(s["hits"][a] for s in players.values()) /
+                               (count * len(players))) for a,count in appearances.items()}
+    award("Bukalemun", missed)
+    return result
+
+
 def close_round(room):
+    record_round(room)
     room["phase"] = "sealed" if room["index"] + 1 == room["rounds"] else "result"
 
 
@@ -28,7 +78,7 @@ def remove_player(code, player):
     room = rooms.get(code)
     if not room or player not in room["names"]:
         return
-    for field in ("names", "scores", "answers", "presence", "drafts"):
+    for field in ("names", "scores", "answers", "presence", "drafts", "avatars", "nudges", "times", "stats"):
         room[field].pop(player, None)
     room["ready"].discard(player)
     if not room["names"]:
@@ -76,7 +126,7 @@ def sitemap():
 
 @app.after_request
 def search_visibility(response):
-    if request.endpoint in {"play", "state", "leave"}:
+    if request.endpoint in {"play", "state", "leave", "invite"}:
         response.headers["X-Robots-Tag"] = "noindex"
     return response
 
@@ -118,29 +168,49 @@ def home():
                         code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(5))
                         if code not in rooms:
                             break
-                    rooms[code] = dict(host=player, names={}, presence={}, scores={}, drafts={}, answers={}, order=[],
+                    rooms[code] = dict(host=player, avatars={}, nudges={}, stats={}, times={}, names={}, presence={}, scores={}, drafts={}, answers={}, order=[],
                                        phase="lobby", index=-1, turn=secrets.token_hex(8), start=0,
                                        rounds=TOTAL, seconds=15, ready=set(), allow_context=False, revealed=False)
                 room = rooms[code]
+                avatar = request.form.get("avatar")
+                room["avatars"][player] = avatar if avatar in AVATARS else secrets.choice(AVATARS)
                 room["presence"][player] = now
                 room["names"][player] = name
                 room["scores"][player] = 0
                 session["room"], session["player"] = code, player
                 return redirect("/play", code=303)
-    return render_template("home.html", error=error)
+    return render_template("home.html", error=error, avatars=AVATARS)
+
+
+@app.get("/invite.svg")
+def invite():
+    with lock:
+        code = session.get("room")
+        room = rooms.get(code)
+        if not room or session.get("player") not in room["names"] or room["phase"] != "lobby":
+            abort(403)
+    url = public_root() + "#join=" + code
+    svg = qrcode.make(url, image_factory=SvgPathImage).to_string()
+    return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control":"no-store"})
 
 
 @app.get("/play")
 def play():
-    if session.get("room") not in rooms:
+    if session.get("player") not in rooms.get(session.get("room"), {}).get("names", {}):
         return redirect("/")
     return render_template("play.html")
 
 
 def begin_round(room, now):
     room.pop("shared_context", None)
-    room.update(index=room["index"] + 1, start=now + 1, phase="playing", revealed=False,
+    room.update(index=room["index"] + 1, start=now + 1, phase="playing", times={}, revealed=False,
                 turn=secrets.token_hex(8), drafts={}, answers={})
+
+
+def contact_label(name):
+    normalized = unicodedata.normalize("NFKC", name)
+    normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    return re.search(r"@|(?:\d[\s().+\-–—/]*){6}", normalized)
 
 
 def valid_deck(deck, count, allow_context):
@@ -155,7 +225,7 @@ def valid_deck(deck, count, allow_context):
             return False
         if not isinstance(choices, list) or not 2 <= len(choices) <= 4:
             return False
-        if not all(isinstance(name, str) and 0 < len(name) <= 140 for name in choices):
+        if not all(isinstance(name, str) and 0 < len(name.strip()) <= 48 and len(name) <= 48 and not contact_label(name) for name in choices):
             return False
         if len(set(choices)) != len(choices) or question.get("author") not in choices:
             return False
@@ -182,7 +252,7 @@ def valid_follow_up(lines, room):
         author, body = line["author"], line["body"]
         if not isinstance(author, str) or not 1 <= len(author.strip()) <= 48 or len(author) > 48:
             return False
-        if re.search(r"@|(?:\d[\s().+\-–—/]*){6}", unicodedata.normalize("NFKC", author)):
+        if contact_label(author):
             return False
         if not isinstance(body, str) or not body.strip() or len(body) > 420 or message_key(body) in future:
             return False
@@ -211,7 +281,14 @@ def state():
             abort(400)
         if request.method == "POST" and payload.get("turn") == room["turn"]:
             action = payload.get("action")
-            if room["phase"] == "lobby" and action == "settings" and player == room["host"]:
+            if room["phase"] == "lobby" and action in ("kick", "nudge") and player == room["host"]:
+                target = next((pid for pid, name in room["names"].items()
+                               if name == payload.get("target") and pid != player), None)
+                if target and action == "kick":
+                    remove_player(code, target)
+                elif target and target not in room["ready"] and now - room["nudges"].get(target, -10) >= 8:
+                    room["nudges"][target] = now
+            elif room["phase"] == "lobby" and action == "settings" and player == room["host"]:
                 rounds = request.form.get("rounds", type=int)
                 seconds = request.form.get("seconds", type=int)
                 if rounds is not None and rounds >= 1 and seconds in (10, 15, 30):
@@ -231,6 +308,7 @@ def state():
                     elif room["drafts"].get(player) == choice:
                         author = room["order"][room["index"]]["author"]
                         points = min(1000, math.ceil((duration - elapsed) * 1000 / (duration - 3))) if choice == author else 0
+                        room["times"][player] = elapsed
                         room["answers"][player] = choice, points
                         if len(room["answers"]) == len(room["names"]):
                             close_round(room)
@@ -243,6 +321,8 @@ def state():
                     deck = None
                 if not valid_deck(deck, room["rounds"], room["allow_context"]):
                     abort(400)
+                room["stats"] = {pid: dict(picks=Counter(), hits=Counter(), streak=0, best=duration, own=0)
+                                 for pid in room["names"]}
                 room.update(index=-1, order=deck,
                             scores=dict.fromkeys(room["names"], 0))
                 begin_round(room, now)
@@ -264,7 +344,7 @@ def state():
                 room.update(phase="finished", turn=secrets.token_hex(8))
             elif player == room["host"] and action == "replay" and room["phase"] == "finished":
                 room.pop("shared_context", None)
-                room.update(phase="lobby", index=-1, order=[], ready=set(), answers={},
+                room.update(phase="lobby", index=-1, order=[], ready=set(), answers={}, stats={}, drafts={}, times={}, nudges={},
                             turn=secrets.token_hex(8), scores=dict.fromkeys(room["names"], 0))
         phase = room["phase"]
         visible = phase in ("result", "finished")
@@ -273,10 +353,13 @@ def state():
         rows = []
         for pid, name in room["names"].items():
             choice, points = room["answers"].get(pid, (None, 0))
-            rows.append(dict(name=name, locked=phase == "playing" and pid in room["answers"], host=pid == room["host"], ready=pid in room["ready"], me=pid == player, score=room["scores"][pid] + (points if phase == "result" else 0),
+            rows.append(dict(name=name, avatar=room["avatars"][pid],
+                             streak=room["stats"][pid]["streak"] if visible else 0,
+                             locked=phase == "playing" and pid in room["answers"], host=pid == room["host"], ready=pid in room["ready"], me=pid == player, score=room["scores"][pid] + (points if phase == "result" else 0),
                              guess=choice if visible else None,
                              points=points if visible else 0))
-        data = dict(code=code, phase=phase, host=player == room["host"], turn=room["turn"],
+        data = dict(code=code, awards=awards(room) if phase == "finished" else [],
+                    nudge=room["nudges"].get(player) if phase == "lobby" else None, phase=phase, host=player == room["host"], turn=room["turn"],
                     number=room["index"] + 1, total=room["rounds"], seconds=room["seconds"], players=rows,
                     remaining=max(0, room["start"] + room["seconds"] - now), message=message,
                     choices=question.get("choices", []), answer=author if visible else None,

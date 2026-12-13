@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <label class="lang-label"><span data-label-language>Language</span><select class="lang-picker"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
 <div class="home">
+  <div class="bubbles" aria-hidden="true"><i>?!</i><i>•••</i><i>✦</i></div>
   <section class="intro">
     <img class="game-logo hero-logo" src="/static/logo.webp" width="68" height="68" alt="">
     <h1><span data-tr="Kim Lan">Who</span><br><span data-tr="Bunun">Said</span> <em data-tr="Şairi?">That?</em></h1>
@@ -8,6 +9,9 @@
   </section>
   <form method="post" class="paper join">
     <h2>Oyuna gir</h2>
+    <fieldset class="avatars"><legend>Avatar seç</legend>
+      {% for avatar in avatars %}<label><input type="radio" name="avatar" value="{{ avatar }}" {% if loop.first %}checked{% endif %}><span>{{ avatar }}</span></label>{% endfor %}
+    </fieldset>
     <label>Oyuncu adın<input name="name" required maxlength="24" autocomplete="nickname" placeholder="Grupta sana ne diyorlar?" value="{{ request.form.get('name','') }}"></label>
     <button name="action" value="create">Lobi oluştur</button>
     <hr>
@@ -15,4 +19,5 @@
     <button class="outline" name="action" value="join">Lobiye katıl</button>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </form>
-</div>{% endblock %}
+</div><script src="/static/home.js" defer></script>
+{% endblock %}
